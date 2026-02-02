@@ -1,0 +1,860 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>O-RAN Slice Control Dashboard — UC 4.9 & 4.12</title>
+  <style>
+    :root{
+      --bg:#0b1020; --panel:#121a33; --panel2:#0f1730; --text:#e9ecff; --muted:#aab2e6;
+      --ok:#3ee07b; --warn:#ffd166; --bad:#ff5c7a; --accent:#7aa7ff; --line:#273159;
+      --shadow: 0 10px 30px rgba(0,0,0,.35);
+      --radius:18px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0; font-family:var(--sans); background: radial-gradient(1200px 700px at 15% 5%, #1a2a66 0%, transparent 55%),
+      radial-gradient(1000px 600px at 85% 10%, #3a1f5d 0%, transparent 55%),
+      var(--bg);
+      color:var(--text);
+    }
+    header{
+      padding:24px 22px 10px;
+      max-width:1200px; margin:0 auto;
+    }
+    .titleRow{ display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; }
+    h1{ margin:0; font-size:22px; letter-spacing:.3px; }
+    .subtitle{ color:var(--muted); margin-top:6px; font-size:13px; line-height:1.35; max-width:980px;}
+    .pill{
+      display:inline-flex; align-items:center; gap:8px;
+      padding:7px 10px; border:1px solid var(--line);
+      background: rgba(255,255,255,.04); border-radius:999px;
+      color:var(--muted); font-size:12px;
+    }
+    .pill b{ color:var(--text); font-weight:650; }
+    main{ max-width:1200px; margin:0 auto; padding:16px 22px 28px; }
+    .tabs{
+      display:flex; gap:10px; flex-wrap:wrap;
+      margin:12px 0 16px;
+    }
+    button.tab{
+      border:1px solid var(--line); background: rgba(255,255,255,.03);
+      color:var(--text); padding:10px 12px; border-radius:999px;
+      cursor:pointer; transition:.2s ease; font-weight:650; letter-spacing:.2px;
+    }
+    button.tab[aria-selected="true"]{
+      background: linear-gradient(180deg, rgba(122,167,255,.25), rgba(255,255,255,.02));
+      border-color: rgba(122,167,255,.55);
+      box-shadow: 0 10px 25px rgba(122,167,255,.12);
+    }
+    .grid{
+      display:grid; gap:14px;
+      grid-template-columns: 1.2fr .8fr;
+    }
+    @media (max-width: 980px){
+      .grid{ grid-template-columns: 1fr; }
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02));
+      border:1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+    .cardHeader{
+      padding:14px 14px 10px;
+      display:flex; align-items:center; justify-content:space-between; gap:12px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+    }
+    .cardHeader h2{
+      margin:0; font-size:14px; letter-spacing:.2px;
+    }
+    .cardHeader .tag{
+      font-size:12px; color:var(--muted);
+      border:1px solid rgba(255,255,255,.08);
+      padding:6px 10px; border-radius:999px;
+      background: rgba(0,0,0,.12);
+    }
+    .cardBody{ padding:14px; }
+    .row{ display:flex; gap:12px; flex-wrap:wrap; align-items:center; }
+    .kpiGrid{
+      display:grid; gap:12px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    @media (max-width: 980px){
+      .kpiGrid{ grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 520px){
+      .kpiGrid{ grid-template-columns: 1fr; }
+    }
+    .kpi{
+      padding:12px; border:1px solid rgba(255,255,255,.08);
+      border-radius: 14px; background: rgba(0,0,0,.16);
+    }
+    .kpi .name{ color:var(--muted); font-size:12px; }
+    .kpi .val{ font-size:20px; margin-top:6px; font-weight:800; letter-spacing:.2px; }
+    .kpi .mini{ font-size:12px; color:var(--muted); margin-top:4px; }
+    .meter{
+      height:8px; border-radius:999px; background: rgba(255,255,255,.08);
+      overflow:hidden; margin-top:10px;
+    }
+    .fill{ height:100%; width:50%; border-radius:999px; background: var(--ok); transition: width .35s ease; }
+    .controls{
+      display:grid; gap:10px;
+      grid-template-columns: 1fr 1fr;
+      margin-top:12px;
+    }
+    @media (max-width: 980px){
+      .controls{ grid-template-columns: 1fr; }
+    }
+    label{ font-size:12px; color:var(--muted); display:block; margin-bottom:6px; }
+    input[type="range"]{ width:100%; }
+    .btnRow{ display:flex; gap:10px; flex-wrap:wrap; margin-top:10px; }
+    .btn{
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.05);
+      color:var(--text);
+      padding:10px 12px;
+      border-radius: 12px;
+      cursor:pointer;
+      font-weight:750;
+      transition:.2s ease;
+    }
+    .btn:hover{ transform: translateY(-1px); border-color: rgba(122,167,255,.55); }
+    .btn.primary{
+      background: linear-gradient(180deg, rgba(122,167,255,.35), rgba(255,255,255,.03));
+      border-color: rgba(122,167,255,.55);
+    }
+    .btn.danger{
+      background: linear-gradient(180deg, rgba(255,92,122,.25), rgba(255,255,255,.02));
+      border-color: rgba(255,92,122,.55);
+    }
+    .log{
+      font-family: var(--mono);
+      background: rgba(0,0,0,.22);
+      border:1px solid rgba(255,255,255,.08);
+      border-radius: 14px;
+      padding:12px;
+      height: 270px;
+      overflow:auto;
+      white-space: pre-wrap;
+      font-size: 12px;
+      line-height: 1.35;
+      color: #d7dcff;
+    }
+    .flow{
+      display:flex; gap:10px; flex-wrap:wrap;
+      margin-top:12px;
+    }
+    .step{
+      flex: 1 1 160px;
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.14);
+      border-radius: 14px;
+      padding:10px;
+      min-width: 160px;
+    }
+    .step .n{ font-size:12px; color:var(--muted); }
+    .step .t{ margin-top:6px; font-weight:800; }
+    .step .d{ margin-top:6px; color:var(--muted); font-size:12px; line-height:1.35; }
+    .statusPills{ display:flex; gap:8px; flex-wrap:wrap; }
+    .status{
+      display:inline-flex; gap:8px; align-items:center;
+      padding:6px 10px; border-radius:999px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(0,0,0,.14);
+      font-size:12px; color: var(--muted);
+    }
+    .dot{ width:8px; height:8px; border-radius:999px; background: var(--ok); }
+    .dot.warn{ background: var(--warn); }
+    .dot.bad{ background: var(--bad); }
+    .svgWrap{
+      border:1px solid rgba(255,255,255,.08);
+      background: rgba(0,0,0,.14);
+      border-radius: 14px;
+      padding:12px;
+      overflow:auto;
+    }
+    .smallNote{ color:var(--muted); font-size:12px; line-height:1.35; }
+    .mono{ font-family: var(--mono); }
+    .hidden{ display:none; }
+  </style>
+</head>
+<body>
+<header>
+  <div class="titleRow">
+    <h1>O-RAN Interactive Dashboard — UC 4.9 (Slice SLA Assurance) & UC 4.12 (NSSI Resource Allocation Optimization)</h1>
+    <span class="pill">Project mode: <b>xApp (React)</b> + <b>rApp</b> + alarms to Core</span>
+  </div>
+  <div class="subtitle">
+    This dashboard simulates the two control loops:
+    <span class="mono">4.9</span> monitors slice KPIs and triggers actions via Near-RT RIC (xApp) guided by policies (A1),
+    with a project-specific “delay action until failed → slice OFF + Core alarm” behavior.
+    <span class="mono">4.12</span> improves slice subnet resource allocation (NSSI) via Non-RT RIC optimization actions (O1/O2).
+  </div>
+</header>
+
+<main>
+  <div class="tabs" role="tablist" aria-label="Use case tabs">
+    <button class="tab" id="tab49" role="tab" aria-selected="true" aria-controls="panel49">4.9 — Slice SLA Assurance</button>
+    <button class="tab" id="tab412" role="tab" aria-selected="false" aria-controls="panel412">4.12 — NSSI Resource Optimization</button>
+  </div>
+
+  <!-- 4.9 PANEL -->
+  <section id="panel49" role="tabpanel" aria-labelledby="tab49">
+    <div class="grid">
+      <div class="card">
+        <div class="cardHeader">
+          <h2>4.9 Runtime Monitor & Control (Near-RT RIC xApp + project “delayed action”)</h2>
+          <span class="tag">Fast loop: E2 PMs → xApp actions | Policy: A1</span>
+        </div>
+        <div class="cardBody">
+          <div class="statusPills">
+            <span class="status"><span class="dot" id="dotSlice"></span>Slice state: <b id="sliceState">ON</b></span>
+            <span class="status"><span class="dot" id="dotSla"></span>SLA status: <b id="slaState">HEALTHY</b></span>
+            <span class="status"><span class="dot" id="dotCore"></span>Core alarm: <b id="coreState">NONE</b></span>
+          </div>
+
+          <div class="kpiGrid" style="margin-top:12px;">
+            <div class="kpi">
+              <div class="name">DL Throughput (Mbps)</div>
+              <div class="val" id="kpiThr">420</div>
+              <div class="mini">Target ≥ <span id="tThr">300</span></div>
+              <div class="meter"><div class="fill" id="mThr"></div></div>
+            </div>
+            <div class="kpi">
+              <div class="name">RAN Latency (ms)</div>
+              <div class="val" id="kpiLat">18</div>
+              <div class="mini">Target ≤ <span id="tLat">25</span></div>
+              <div class="meter"><div class="fill" id="mLat"></div></div>
+            </div>
+            <div class="kpi">
+              <div class="name">PRB Usage (%)</div>
+              <div class="val" id="kpiPrb">62</div>
+              <div class="mini">Soft cap ≤ <span id="tPrb">85</span></div>
+              <div class="meter"><div class="fill" id="mPrb"></div></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div>
+              <label for="rngDelay">Delay action until “failed” (seconds)</label>
+              <input id="rngDelay" type="range" min="0" max="30" value="10" />
+              <div class="smallNote">Current: <b id="vDelay">10s</b> — KPI breach must persist this long before your xApp applies “best slice” action.</div>
+            </div>
+            <div>
+              <label for="rngStress">Traffic stress (simulated load)</label>
+              <input id="rngStress" type="range" min="0" max="100" value="35" />
+              <div class="smallNote">Higher stress increases PRB usage, may reduce throughput & increase latency.</div>
+            </div>
+          </div>
+
+          <div class="btnRow">
+            <button class="btn primary" id="btnStart49">Start monitoring</button>
+            <button class="btn" id="btnInjectBreach">Inject SLA breach</button>
+            <button class="btn danger" id="btnReset49">Reset / Slice ON</button>
+          </div>
+
+          <div class="flow">
+            <div class="step">
+              <div class="n">Official loop (summary)</div>
+              <div class="t">A1 policy + E2 PMs</div>
+              <div class="d">Near-RT RIC collects PMs via E2, uses A1 policies (scope + KPI targets), guides RAN actions. Feedback to Non-RT RIC. (Reflected in simulator)</div>
+            </div>
+            <div class="step">
+              <div class="n">Your project behavior</div>
+              <div class="t">Delayed action → fail → OFF + alarm</div>
+              <div class="d">If breach persists beyond delay: xApp attempts “best slice” action. If still failing: turn slice OFF and send alarm to Core/NSSMF.</div>
+            </div>
+            <div class="step">
+              <div class="n">Action examples</div>
+              <div class="t">Slice-aware prioritization</div>
+              <div class="d">Simulated actions: boost priority, adjust PRB share, tighten scheduling limits (conceptual “slice-aware resource allocation”).</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHeader">
+          <h2>Event Log</h2>
+          <span class="tag">xApp decisions + alarms</span>
+        </div>
+        <div class="cardBody">
+          <div class="log" id="log49"></div>
+          <div class="smallNote" style="margin-top:10px;">
+            Tip: Click <b>Inject SLA breach</b> to see: breach → (wait delay) → xApp action → if still failing → slice OFF + Core alarm.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="cardHeader">
+        <h2>Architecture View — 4.9 Control Path (conceptual)</h2>
+        <span class="tag">Non-RT RIC ↔ Near-RT RIC ↔ RAN ↔ Core</span>
+      </div>
+      <div class="cardBody">
+        <div class="svgWrap">
+          <svg width="1100" height="250" viewBox="0 0 1100 250" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(122,167,255,.35)"/>
+                <stop offset="1" stop-color="rgba(255,255,255,.03)"/>
+              </linearGradient>
+              <style>
+                .bx{ fill: rgba(0,0,0,.15); stroke: rgba(255,255,255,.12); stroke-width: 1.2; rx: 16; }
+                .ttl{ fill: #e9ecff; font: 700 14px system-ui; }
+                .sub{ fill: #aab2e6; font: 12px system-ui; }
+                .ln{ stroke: rgba(255,255,255,.18); stroke-width: 2; marker-end: url(#arr); }
+                .ln2{ stroke: rgba(122,167,255,.55); stroke-width: 2; marker-end: url(#arr); }
+              </style>
+              <marker id="arr" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                <path d="M0,0 L10,3 L0,6 Z" fill="rgba(255,255,255,.5)"/>
+              </marker>
+            </defs>
+
+            <rect class="bx" x="40" y="60" width="250" height="130" rx="16"/>
+            <text class="ttl" x="60" y="95">Non-RT RIC / SMO</text>
+            <text class="sub" x="60" y="120">Slice SLA (from NSSMF)</text>
+            <text class="sub" x="60" y="142">Policy generation / model</text>
+            <text class="sub" x="60" y="164">A1 feedback intake</text>
+
+            <rect class="bx" x="420" y="40" width="260" height="170" rx="16" fill="url(#g1)"/>
+            <text class="ttl" x="440" y="75">Near-RT RIC</text>
+            <text class="sub" x="440" y="100">xApp (React wrapper)</text>
+            <text class="sub" x="440" y="122">Collect PMs via E2</text>
+            <text class="sub" x="440" y="144">Enforce A1 policy targets</text>
+            <text class="sub" x="440" y="166">Guide RAN actions</text>
+
+            <rect class="bx" x="810" y="60" width="250" height="130" rx="16"/>
+            <text class="ttl" x="830" y="95">RAN (E2 Nodes)</text>
+            <text class="sub" x="830" y="120">O-DU / O-CU-* / O-RU</text>
+            <text class="sub" x="830" y="142">Slice-aware actions</text>
+            <text class="sub" x="830" y="164">PM reporting</text>
+
+            <rect class="bx" x="810" y="10" width="250" height="40" rx="12"/>
+            <text class="sub" x="830" y="36">Core / NSSMF (alarm sink)</text>
+
+            <!-- links -->
+            <line class="ln2" x1="290" y1="120" x2="420" y2="120"/>
+            <text class="sub" x="315" y="110">A1 policy</text>
+
+            <line class="ln2" x1="550" y1="210" x2="550" y2="220"/>
+            <line class="ln" x1="680" y1="125" x2="810" y2="125"/>
+            <text class="sub" x="700" y="115">E2 control</text>
+
+            <line class="ln" x1="810" y1="155" x2="680" y2="155"/>
+            <text class="sub" x="705" y="175">E2 PMs</text>
+
+            <line class="ln" x1="540" y1="60" x2="290" y2="60"/>
+            <text class="sub" x="330" y="52">A1 feedback</text>
+
+            <line class="ln2" x1="935" y1="60" x2="935" y2="50"/>
+            <line class="ln2" x1="935" y1="50" x2="935" y2="48"/>
+            <line class="ln2" x1="935" y1="48" x2="935" y2="46"/>
+            <line class="ln2" x1="935" y1="46" x2="935" y2="44"/>
+            <line class="ln2" x1="935" y1="44" x2="935" y2="42"/>
+            <line class="ln2" x1="935" y1="42" x2="935" y2="40"/>
+            <text class="sub" x="955" y="45">Alarm</text>
+          </svg>
+        </div>
+        <p class="smallNote">
+          Official elements reflected here: SLA retrieved from SMO/NSSMF, PMs collected (O1/E2) and policies sent via A1; Near-RT RIC uses PMs + A1 policies to guide RAN actions, then sends feedback. :contentReference[oaicite:9]{index=9} :contentReference[oaicite:10]{index=10}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4.12 PANEL -->
+  <section id="panel412" role="tabpanel" aria-labelledby="tab412" class="hidden">
+    <div class="grid">
+      <div class="card">
+        <div class="cardHeader">
+          <h2>4.12 NSSI Resource Allocation Optimization (Non-RT RIC)</h2>
+          <span class="tag">Slow loop: historical PMs → AI/ML → O1 + O2 actions</span>
+        </div>
+        <div class="cardBody">
+          <div class="statusPills">
+            <span class="status"><span class="dot" id="dotModel"></span>AI/ML model: <b id="modelState">READY</b></span>
+            <span class="status"><span class="dot" id="dotQuota"></span>Quota policy: <b id="quotaState">APPLIED</b></span>
+            <span class="status"><span class="dot" id="dotO2"></span>Cloud update: <b id="o2State">IDLE</b></span>
+          </div>
+
+          <div class="kpiGrid" style="margin-top:12px;">
+            <div class="kpi">
+              <div class="name">Predicted Demand (eMBB)</div>
+              <div class="val" id="demEmb">0.62</div>
+              <div class="mini">0..1 normalized</div>
+              <div class="meter"><div class="fill" id="mEmb"></div></div>
+            </div>
+            <div class="kpi">
+              <div class="name">Predicted Demand (URLLC)</div>
+              <div class="val" id="demUrl">0.31</div>
+              <div class="mini">0..1 normalized</div>
+              <div class="meter"><div class="fill" id="mUrl"></div></div>
+            </div>
+            <div class="kpi">
+              <div class="name">Predicted Demand (mMTC)</div>
+              <div class="val" id="demMmt">0.18</div>
+              <div class="mini">0..1 normalized</div>
+              <div class="meter"><div class="fill" id="mMmt"></div></div>
+            </div>
+          </div>
+
+          <div class="controls">
+            <div>
+              <label for="rngQuota">Quota constraint strength (RRMPolicyRatio-like)</label>
+              <input id="rngQuota" type="range" min="0" max="100" value="70" />
+              <div class="smallNote">Higher means stricter min/max bounds per slice group (simulated “ratio” constraint).</div>
+            </div>
+            <div>
+              <label for="rngHorizon">Prediction horizon (minutes ahead)</label>
+              <input id="rngHorizon" type="range" min="5" max="120" value="30" />
+              <div class="smallNote">Longer horizon triggers earlier resource re-allocation (slow loop behavior).</div>
+            </div>
+          </div>
+
+          <div class="btnRow">
+            <button class="btn primary" id="btnRun412">Run optimization cycle</button>
+            <button class="btn" id="btnShiftEvent">Simulate special event spike</button>
+            <button class="btn danger" id="btnReset412">Reset</button>
+          </div>
+
+          <div class="flow">
+            <div class="step">
+              <div class="n">Official loop (summary)</div>
+              <div class="t">Monitor → Analyze → Execute</div>
+              <div class="d">Non-RT RIC collects NSSI resource PMs via O1, trains AI/ML, predicts demand by time/location, then executes O1 reconfig and/or O2 cloud updates.</div>
+            </div>
+            <div class="step">
+              <div class="n">Your project focus</div>
+              <div class="t">Make slices & resources better</div>
+              <div class="d">Use predicted demand to re-balance resource shares across NSSIs (capacity / virtual resources / subnet attributes), respecting quota constraints.</div>
+            </div>
+            <div class="step">
+              <div class="n">Actions (from spec)</div>
+              <div class="t">O1 + O2</div>
+              <div class="d">Re-configure NSSI attributes via O1; update cloud resources via O2. (Simulated here)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardHeader">
+          <h2>Optimization Log</h2>
+          <span class="tag">O1/O2 actions + quota handling</span>
+        </div>
+        <div class="cardBody">
+          <div class="log" id="log412"></div>
+          <div class="smallNote" style="margin-top:10px;">
+            Tip: Click <b>Simulate special event spike</b> then <b>Run optimization cycle</b> to see pre-emptive re-allocation.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <div class="cardHeader">
+        <h2>Architecture View — 4.12 Non-RT RIC Optimization Path (conceptual)</h2>
+        <span class="tag">O1 PMs + O2 cloud + quota constraints</span>
+      </div>
+      <div class="cardBody">
+        <div class="svgWrap">
+          <svg width="1100" height="260" viewBox="0 0 1100 260" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <marker id="arr2" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto">
+                <path d="M0,0 L10,3 L0,6 Z" fill="rgba(255,255,255,.5)"/>
+              </marker>
+              <style>
+                .bx{ fill: rgba(0,0,0,.15); stroke: rgba(255,255,255,.12); stroke-width: 1.2; rx: 16; }
+                .ttl{ fill: #e9ecff; font: 700 14px system-ui; }
+                .sub{ fill: #aab2e6; font: 12px system-ui; }
+                .ln{ stroke: rgba(255,255,255,.18); stroke-width: 2; marker-end: url(#arr2); }
+                .ln2{ stroke: rgba(122,167,255,.55); stroke-width: 2; marker-end: url(#arr2); }
+              </style>
+            </defs>
+
+            <rect class="bx" x="40" y="70" width="260" height="150" rx="16"/>
+            <text class="ttl" x="60" y="105">SMO / OAM</text>
+            <text class="sub" x="60" y="130">Default quota policy</text>
+            <text class="sub" x="60" y="152">(constraint)</text>
+            <text class="sub" x="60" y="174">Monitors context changes</text>
+
+            <rect class="bx" x="420" y="40" width="280" height="200" rx="16"/>
+            <text class="ttl" x="440" y="75">Non-RT RIC</text>
+            <text class="sub" x="440" y="100">Collect PMs (O1)</text>
+            <text class="sub" x="440" y="122">Train AI/ML model</text>
+            <text class="sub" x="440" y="144">Predict demand by time/location</text>
+            <text class="sub" x="440" y="166">Decide add/reduce resources</text>
+            <text class="sub" x="440" y="188">Execute: O1 reconfig + O2 update</text>
+
+            <rect class="bx" x="820" y="70" width="240" height="70" rx="16"/>
+            <text class="ttl" x="840" y="105">RAN Nodes</text>
+            <text class="sub" x="840" y="128">O-CU-CP / O-CU-UP / O-DU / O-RU</text>
+
+            <rect class="bx" x="820" y="160" width="240" height="60" rx="16"/>
+            <text class="ttl" x="840" y="195">O-Cloud M&O</text>
+            <text class="sub" x="840" y="216">Virtual resource updates (O2)</text>
+
+            <line class="ln" x1="300" y1="120" x2="420" y2="120"/>
+            <text class="sub" x="315" y="110">quota constraint</text>
+
+            <line class="ln2" x1="700" y1="110" x2="820" y2="110"/>
+            <text class="sub" x="720" y="100">O1 re-config</text>
+
+            <line class="ln2" x1="700" y1="190" x2="820" y2="190"/>
+            <text class="sub" x="720" y="180">O2 update</text>
+
+            <line class="ln" x1="820" y1="95" x2="700" y2="95"/>
+            <text class="sub" x="720" y="86">O1 PMs</text>
+          </svg>
+        </div>
+        <p class="smallNote">
+          This matches the spec’s framing: Non-RT RIC collects NSSI resource measurements via O1, trains AI/ML to predict demand patterns, and performs actions including O1 reconfiguration and O2 cloud updates; SMO can pre-provision default quota policy constraints. :contentReference[oaicite:11]{index=11}
+        </p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<script>
+  // ---------- Small helpers ----------
+  const $ = (id) => document.getElementById(id);
+  const now = () => new Date().toLocaleTimeString([], {hour12:false});
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const fmt = (n, d=0) => Number(n).toFixed(d);
+
+  function logTo(el, msg){
+    const box = $(el);
+    box.textContent += `[${now()}] ${msg}\n`;
+    box.scrollTop = box.scrollHeight;
+  }
+  function setDot(dotId, mode){
+    const dot = $(dotId);
+    dot.classList.remove("warn","bad");
+    if(mode==="warn") dot.classList.add("warn");
+    if(mode==="bad") dot.classList.add("bad");
+  }
+
+  // ---------- Tabs ----------
+  const tab49 = $("tab49"), tab412 = $("tab412");
+  const panel49 = $("panel49"), panel412 = $("panel412");
+  function selectTab(which){
+    const is49 = which === "49";
+    tab49.setAttribute("aria-selected", String(is49));
+    tab412.setAttribute("aria-selected", String(!is49));
+    panel49.classList.toggle("hidden", !is49);
+    panel412.classList.toggle("hidden", is49);
+  }
+  tab49.addEventListener("click", () => selectTab("49"));
+  tab412.addEventListener("click", () => selectTab("412"));
+
+  // ==========================
+  // UC 4.9 simulator (fast loop) + project behavior
+  // ==========================
+  let t49 = null;
+  let breachInjected = false;
+  let breachStart = null;
+  let sliceOn = true;
+  let alarmed = false;
+
+  const targets49 = { thr: 300, lat: 25, prb: 85 };
+
+  function updateMeters49(thr, lat, prb){
+    // normalize to 0..100 for meter fill
+    const thrPct = clamp((thr/600)*100, 0, 100);
+    const latPct = clamp((lat/60)*100, 0, 100);  // higher latency => worse (we'll color via SLA state)
+    const prbPct = clamp(prb, 0, 100);
+
+    $("mThr").style.width = thrPct + "%";
+    $("mLat").style.width = latPct + "%";
+    $("mPrb").style.width = prbPct + "%";
+  }
+
+  function setSlaState49(state){
+    $("slaState").textContent = state;
+    if(state==="HEALTHY"){ setDot("dotSla","ok"); }
+    if(state==="DEGRADED"){ setDot("dotSla","warn"); }
+    if(state==="FAILED"){ setDot("dotSla","bad"); }
+  }
+
+  function setSliceState(on){
+    sliceOn = on;
+    $("sliceState").textContent = on ? "ON" : "OFF";
+    if(on){ setDot("dotSlice","ok"); }
+    else{ setDot("dotSlice","bad"); }
+  }
+
+  function setCoreAlarm(state){
+    $("coreState").textContent = state;
+    if(state==="NONE"){ setDot("dotCore","ok"); }
+    else if(state==="WARN"){ setDot("dotCore","warn"); }
+    else{ setDot("dotCore","bad"); }
+  }
+
+  function computeKpis49(stress){
+    // base
+    let prb = 50 + stress * 0.6;           // 50..110
+    let thr = 500 - stress * 3.0;          // 500..200
+    let lat = 12 + stress * 0.35;          // 12..47
+
+    // injected breach worsens
+    if(breachInjected){
+      prb += 18;
+      thr -= 90;
+      lat += 12;
+    }
+
+    // if slice is off, KPIs "collapse"
+    if(!sliceOn){
+      prb = 0; thr = 0; lat = 0;
+    }
+
+    // small noise
+    const noise = () => (Math.random() - 0.5);
+    prb += noise()*3; thr += noise()*10; lat += noise()*1.2;
+
+    return { thr: Math.round(clamp(thr,0,999)), lat: Math.round(clamp(lat,0,999)), prb: Math.round(clamp(prb,0,100)) };
+  }
+
+  function evaluateSla49(k){
+    if(!sliceOn) return "FAILED";
+    const badThr = k.thr < targets49.thr;
+    const badLat = k.lat > targets49.lat;
+    const badPrb = k.prb > targets49.prb;
+
+    const badCount = [badThr,badLat,badPrb].filter(Boolean).length;
+    if(badCount===0) return "HEALTHY";
+    if(badCount===1) return "DEGRADED";
+    return "FAILED";
+  }
+
+  function applyXappAction49(k){
+    // "best slice" action tries to recover: improve throughput, reduce latency/prb
+    logTo("log49", "xApp action: applying slice-aware optimization (priority/PRB share/scheduling).");
+    // effect: reduce injected breach impact gradually
+    breachInjected = false; // treat as mitigation attempt
+  }
+
+  function tick49(){
+    const delaySec = Number($("rngDelay").value);
+    const stress = Number($("rngStress").value);
+
+    const k = computeKpis49(stress);
+    $("kpiThr").textContent = k.thr;
+    $("kpiLat").textContent = k.lat;
+    $("kpiPrb").textContent = k.prb;
+    updateMeters49(k.thr, k.lat, k.prb);
+
+    const sla = evaluateSla49(k);
+    setSlaState49(sla);
+
+    // Visual meter colors according to SLA (simple)
+    const color = sla==="HEALTHY" ? "var(--ok)" : (sla==="DEGRADED" ? "var(--warn)" : "var(--bad)");
+    $("mThr").style.background = color;
+    $("mLat").style.background = color;
+    $("mPrb").style.background = color;
+
+    // breach tracking
+    if(sla!=="HEALTHY" && sliceOn){
+      if(!breachStart) breachStart = Date.now();
+      const elapsed = (Date.now() - breachStart) / 1000;
+
+      if(elapsed > 0.1 && Math.floor(elapsed) === elapsed){ // periodic logs each whole second
+        logTo("log49", `SLA breach persists (${elapsed}s). Waiting for delay threshold: ${delaySec}s.`);
+      }
+
+      if(elapsed >= delaySec && delaySec>0){
+        // delayed action phase
+        applyXappAction49(k);
+        breachStart = Date.now(); // reset timer after action attempt
+        // If still failing next ticks, we will alarm/off
+        logTo("log49", "Post-action observation window started.");
+      } else if(delaySec === 0){
+        // immediate control
+        applyXappAction49(k);
+        breachStart = Date.now();
+      }
+    } else {
+      breachStart = null;
+      if(sla==="HEALTHY" && sliceOn && alarmed){
+        // allow alarm recovery only on reset
+      }
+    }
+
+    // If SLA is FAILED again after an action attempt, enforce your project rule:
+    // "turn off and send alarm to core"
+    if(sla==="FAILED" && sliceOn){
+      // We interpret "failed" as: at least 2 consecutive FAILED ticks after a mitigation attempt
+      // Use a simple heuristic: if breachStart exists and is small, we still might be in observation; but if delaySec reached twice -> enforce.
+      // We'll track via alarmed flag: first time FAILED -> warn; second time -> off + alarm.
+      if(!alarmed){
+        alarmed = true;
+        setCoreAlarm("WARN");
+        logTo("log49", "ALARM (WARN): Slice SLA violation detected. Escalation armed.");
+      } else {
+        setCoreAlarm("CRITICAL");
+        setSliceState(false);
+        logTo("log49", "ALARM (CRITICAL): Persistent SLA failure. Turning slice OFF and notifying Core/NSSMF.");
+      }
+    }
+  }
+
+  // Controls 4.9
+  $("vDelay").textContent = $("rngDelay").value + "s";
+  $("rngDelay").addEventListener("input", () => $("vDelay").textContent = $("rngDelay").value + "s");
+
+  $("btnStart49").addEventListener("click", () => {
+    if(t49) return;
+    logTo("log49", "Monitoring started (E2 PM collection simulated).");
+    logTo("log49", "A1 policy targets applied (simulated slice KPI targets).");
+    t49 = setInterval(tick49, 1000);
+  });
+
+  $("btnInjectBreach").addEventListener("click", () => {
+    breachInjected = true;
+    breachStart = null;
+    logTo("log49", "Injected SLA breach: increased load + degraded QoS.");
+  });
+
+  $("btnReset49").addEventListener("click", () => {
+    breachInjected = false;
+    breachStart = null;
+    alarmed = false;
+    setSliceState(true);
+    setCoreAlarm("NONE");
+    setSlaState49("HEALTHY");
+    logTo("log49", "Reset: slice ON, alarms cleared, breach cleared.");
+  });
+
+  // init 4.9
+  setSliceState(true);
+  setSlaState49("HEALTHY");
+  setCoreAlarm("NONE");
+  $("tThr").textContent = targets49.thr;
+  $("tLat").textContent = targets49.lat;
+  $("tPrb").textContent = targets49.prb;
+  logTo("log49", "Ready. Start monitoring when you want.");
+
+  // ==========================
+  // UC 4.12 simulator (slow loop optimization)
+  // ==========================
+  let spike = false;
+
+  function set412Dots(){
+    setDot("dotModel", "ok");
+    setDot("dotQuota", "ok");
+    if($("o2State").textContent==="IDLE") setDot("dotO2","ok");
+    else setDot("dotO2","warn");
+  }
+
+  function updateDemandUI(emb, url, mmt){
+    $("demEmb").textContent = fmt(emb,2);
+    $("demUrl").textContent = fmt(url,2);
+    $("demMmt").textContent = fmt(mmt,2);
+
+    $("mEmb").style.width = clamp(emb*100,0,100) + "%";
+    $("mUrl").style.width = clamp(url*100,0,100) + "%";
+    $("mMmt").style.width = clamp(mmt*100,0,100) + "%";
+  }
+
+  function computeDemand(){
+    const horizon = Number($("rngHorizon").value);
+    // base demand
+    let emb = 0.55 + (Math.random()-0.5)*0.08;
+    let url = 0.28 + (Math.random()-0.5)*0.06;
+    let mmt = 0.18 + (Math.random()-0.5)*0.05;
+
+    // horizon effect (longer horizon => more smoothing)
+    const smooth = clamp(1 - (horizon/200), 0.35, 0.9);
+    emb = emb*smooth + 0.58*(1-smooth);
+    url = url*smooth + 0.30*(1-smooth);
+    mmt = mmt*smooth + 0.18*(1-smooth);
+
+    if(spike){
+      // special event spike mostly hits eMBB
+      emb += 0.25;
+      url += 0.08;
+    }
+
+    return {
+      emb: clamp(emb,0,1),
+      url: clamp(url,0,1),
+      mmt: clamp(mmt,0,1),
+    };
+  }
+
+  function runOptimization(){
+    const q = Number($("rngQuota").value) / 100; // 0..1
+    const d = computeDemand();
+    updateDemandUI(d.emb, d.url, d.mmt);
+
+    // decide resource shares with quota constraint
+    // Without quota: proportional to demand
+    const total = d.emb + d.url + d.mmt;
+    let sEmb = d.emb/total, sUrl = d.url/total, sMmt = d.mmt/total;
+
+    // Apply "quota constraint" by nudging shares toward min/max bands
+    // Example bands (conceptual):
+    // eMBB: 0.30..0.70, URLLC: 0.15..0.45, mMTC: 0.05..0.25
+    function band(x, lo, hi){ return clamp(x, lo, hi); }
+
+    const bEmb = band(sEmb, 0.30, 0.70);
+    const bUrl = band(sUrl, 0.15, 0.45);
+    const bMmt = band(sMmt, 0.05, 0.25);
+
+    // Interpolate between unconstrained and banded by q
+    sEmb = sEmb*(1-q) + bEmb*q;
+    sUrl = sUrl*(1-q) + bUrl*q;
+    sMmt = sMmt*(1-q) + bMmt*q;
+
+    // Renormalize
+    const t2 = sEmb + sUrl + sMmt;
+    sEmb/=t2; sUrl/=t2; sMmt/=t2;
+
+    $("o2State").textContent = "UPDATING";
+    set412Dots();
+
+    logTo("log412", "Collected historical-like PMs (simulated) and inferred demand per slice type.");
+    logTo("log412", `Decision: allocate NSSI resource shares -> eMBB=${fmt(sEmb*100,1)}%, URLLC=${fmt(sUrl*100,1)}%, mMTC=${fmt(sMmt*100,1)}% (quota strength=${Math.round(q*100)}%).`);
+    logTo("log412", "Execute actions: O1 re-config (NSSI attributes) + O2 cloud resource update (simulated).");
+
+    // finish "O2 update"
+    setTimeout(() => {
+      $("o2State").textContent = "IDLE";
+      set412Dots();
+      logTo("log412", "Cycle complete: resources updated ahead of issues (pre-emptive allocation).");
+      spike = false;
+    }, 900);
+  }
+
+  $("btnRun412").addEventListener("click", runOptimization);
+  $("btnShiftEvent").addEventListener("click", () => {
+    spike = true;
+    logTo("log412", "Special event simulated: demand spike at certain time/location (mostly eMBB).");
+  });
+  $("btnReset412").addEventListener("click", () => {
+    spike = false;
+    $("modelState").textContent = "READY";
+    $("quotaState").textContent = "APPLIED";
+    $("o2State").textContent = "IDLE";
+    updateDemandUI(0.62, 0.31, 0.18);
+    $("log412").textContent = "";
+    set412Dots();
+    logTo("log412", "Reset complete.");
+  });
+
+  // init 4.12
+  updateDemandUI(0.62, 0.31, 0.18);
+  $("modelState").textContent = "READY";
+  $("quotaState").textContent = "APPLIED";
+  $("o2State").textContent = "IDLE";
+  set412Dots();
+  logTo("log412", "Ready. Run an optimization cycle anytime.");
+</script>
+</body>
+</html>
